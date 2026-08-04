@@ -2,6 +2,10 @@
 -- Substitua por seu proprio modelo — o catalogo em src/catalog/schema-catalog.ts
 -- e o unico ponto que precisa acompanhar a mudanca.
 
+-- Ordem de DROP: filhas antes das pais (nao usamos CASCADE de proposito, para
+-- que uma dependencia esquecida falhe alto em vez de derrubar objetos calados).
+DROP TABLE IF EXISTS devolucoes;
+DROP TABLE IF EXISTS inventario;
 DROP TABLE IF EXISTS vendas;
 DROP TABLE IF EXISTS produtos;
 DROP TABLE IF EXISTS clientes;
@@ -42,6 +46,41 @@ CREATE INDEX idx_vendas_produto  ON vendas (produto_id);
 CREATE INDEX idx_vendas_cliente  ON vendas (cliente_id);
 CREATE INDEX idx_vendas_canal    ON vendas (canal);
 CREATE INDEX idx_vendas_regiao   ON vendas (regiao);
+
+-- Devolucoes. O grao e UMA devolucao por venda — garantido pelo UNIQUE em
+-- venda_id, que nao e um detalhe de modelagem e sim a razao pela qual o
+-- LEFT JOIN a partir de `vendas` nao multiplica linhas. Sem ele, qualquer
+-- consulta que misturasse `faturamento` com uma dimensao de devolucao passaria
+-- a somar a mesma venda varias vezes. Devolucao parcial e representada pela
+-- quantidade devolvida, nunca por uma segunda linha.
+CREATE TABLE devolucoes (
+  id                   SERIAL PRIMARY KEY,
+  venda_id             INTEGER NOT NULL UNIQUE REFERENCES vendas (id),
+  data_devolucao       DATE NOT NULL,
+  motivo               TEXT NOT NULL CHECK (motivo IN (
+                         'defeito', 'tamanho_incorreto', 'nao_era_o_esperado',
+                         'avaria_transporte', 'arrependimento')),
+  quantidade_devolvida INTEGER NOT NULL CHECK (quantidade_devolvida > 0),
+  valor_reembolso      NUMERIC(12, 2) NOT NULL CHECK (valor_reembolso >= 0)
+);
+
+CREATE INDEX idx_devolucoes_data   ON devolucoes (data_devolucao);
+CREATE INDEX idx_devolucoes_motivo ON devolucoes (motivo);
+
+-- Inventario. O grao e UM registro por produto (posicao atual de estoque), o que
+-- torna o LEFT JOIN a partir de `vendas` um N:1 igual ao de `produtos`. Um
+-- historico de snapshots (varias linhas por produto) multiplicaria as linhas da
+-- venda e corromperia todas as metricas — se for preciso versionar o estoque,
+-- ele tem de entrar por outro caminho, nao por este JOIN.
+CREATE TABLE inventario (
+  produto_id           INTEGER PRIMARY KEY REFERENCES produtos (id),
+  centro_distribuicao  TEXT NOT NULL,
+  quantidade_disponivel INTEGER NOT NULL CHECK (quantidade_disponivel >= 0),
+  quantidade_minima    INTEGER NOT NULL CHECK (quantidade_minima >= 0),
+  data_atualizacao     DATE NOT NULL
+);
+
+CREATE INDEX idx_inventario_cd ON inventario (centro_distribuicao);
 
 -- ---------------------------------------------------------------- seed ------
 
@@ -94,6 +133,38 @@ CROSS JOIN LATERAL (
     ROUND((90 + ((s * 53 + EXTRACT(DOY FROM d.dia)::INT * 7) % 1600))::NUMERIC, 2) AS preco
 ) AS q;
 
+-- Uma posicao de estoque por produto. O modulo 13 forca alguns produtos
+-- esgotados e o minimo variavel deixa outros abaixo do ponto de reposicao, para
+-- que `situacao_estoque` tenha as tres classes povoadas.
+INSERT INTO inventario (
+  produto_id, centro_distribuicao, quantidade_disponivel, quantidade_minima, data_atualizacao
+)
+SELECT
+  p.id,
+  (ARRAY['CD Sudeste', 'CD Sul', 'CD Nordeste', 'CD Centro-Oeste'])[1 + (p.id % 4)],
+  CASE WHEN p.id % 13 = 0 THEN 0 ELSE (p.id * 37) % 400 END,
+  40 + (p.id % 60),
+  DATE '2025-12-31'
+FROM produtos AS p;
+
+-- ~6% das vendas concluidas voltam (1 em 17). O reembolso e proporcional a
+-- fracao devolvida, entao nunca ultrapassa o valor da venda.
+INSERT INTO devolucoes (
+  venda_id, data_devolucao, motivo, quantidade_devolvida, valor_reembolso
+)
+SELECT
+  v.id,
+  v.data_venda + (3 + (v.id % 25)),
+  (ARRAY['defeito', 'tamanho_incorreto', 'nao_era_o_esperado',
+         'avaria_transporte', 'arrependimento'])[1 + (v.id % 5)],
+  d.devolvida,
+  ROUND(v.valor_total * d.devolvida / v.quantidade, 2)
+FROM vendas AS v
+CROSS JOIN LATERAL (SELECT GREATEST(1, v.quantidade / 2) AS devolvida) AS d
+WHERE v.status = 'concluida' AND v.id % 17 = 0;
+
 ANALYZE clientes;
 ANALYZE produtos;
 ANALYZE vendas;
+ANALYZE inventario;
+ANALYZE devolucoes;

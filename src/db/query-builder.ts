@@ -14,6 +14,7 @@ import {
   JOINS,
   OPERADORES_POR_TIPO,
   TABELA_BASE,
+  TABELAS_JUNTAVEIS,
   type DimensaoDef,
   type Granularidade,
   type MetricaDef,
@@ -175,9 +176,11 @@ export function compilarConsulta(
   const limite = Math.min(limiteSolicitado, limiteMaximo);
 
   // -------------------------------------------------------------------- JOINs
-  const joins = (["produtos", "clientes"] as const)
-    .filter((t) => tabelasNecessarias.has(t))
-    .map((t) => JOINS[t]);
+  // Percorre TABELAS_JUNTAVEIS (derivado de JOINS) em vez de uma lista literal:
+  // uma tabela nova no catalogo entra aqui sozinha. Com a lista literal anterior,
+  // esquece-la nao dava erro de compilacao — a consulta apenas referenciava uma
+  // tabela ausente do FROM e falhava so no banco.
+  const joins = TABELAS_JUNTAVEIS.filter((t) => tabelasNecessarias.has(t)).map((t) => JOINS[t]);
 
   const sql =
     `SELECT ${selects.join(", ")}` +

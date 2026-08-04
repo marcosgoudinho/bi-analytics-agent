@@ -14,12 +14,19 @@ async function principal() {
   const sql = await readFile(caminho, "utf8");
 
   console.log(`[setup] aplicando ${caminho}...`);
-  console.log("[setup] atencao: isto recria as tabelas vendas, produtos e clientes.");
+  console.log(
+    "[setup] atencao: isto recria as tabelas vendas, produtos, clientes, devolucoes e inventario.",
+  );
 
   await pool.query(sql);
 
-  const { rows } = await pool.query<{ total: string }>("SELECT COUNT(*) AS total FROM vendas");
-  console.log(`[setup] pronto. ${rows[0]?.total ?? 0} linhas em vendas.`);
+  const { rows } = await pool.query<{ tabela: string; total: string }>(
+    `SELECT 'vendas' AS tabela, COUNT(*)::text AS total FROM vendas
+     UNION ALL SELECT 'devolucoes', COUNT(*)::text FROM devolucoes
+     UNION ALL SELECT 'inventario', COUNT(*)::text FROM inventario`,
+  );
+  const resumo = rows.map((r) => `${r.total} em ${r.tabela}`).join(", ");
+  console.log(`[setup] pronto. ${resumo}.`);
 }
 
 principal()

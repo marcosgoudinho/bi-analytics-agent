@@ -80,6 +80,55 @@ checar(
 checar("curinga do ILIKE viaja no parametro", q4.parametros.includes("%Sao%"));
 checar("BETWEEN consome dois parametros", q4.sql.includes("BETWEEN $3 AND $4"), q4.sql);
 
+// ------------------------------------------------ construtor: tabelas novas
+console.log("\n== Devolucoes e inventario ==");
+
+const q6 = compilarConsulta({ metricas: ["taxa_devolucao"], dimensoes: ["motivo_devolucao"] }, 1000);
+checar("JOIN devolucoes inferido do catalogo", q6.sql.includes("LEFT JOIN devolucoes"), q6.sql);
+checar(
+  "vendas sem devolucao ganham rotulo em vez de NULL",
+  q6.sql.includes("'sem_devolucao'"),
+  q6.sql,
+);
+
+const q7 = compilarConsulta({ metricas: ["produtos_em_ruptura"], dimensoes: ["categoria"] }, 1000);
+checar("JOIN inventario inferido do catalogo", q7.sql.includes("LEFT JOIN inventario"), q7.sql);
+checar("metrica de inventario nao usa SUM de estoque", !q7.sql.includes("SUM(inventario"), q7.sql);
+
+// O JOIN de devolucoes so nao corrompe `faturamento` porque devolucoes.venda_id
+// e UNIQUE. Se alguem trocar o grao para N devolucoes por venda, este par de
+// metricas passa a somar a mesma venda varias vezes — o teste nao pega isso
+// sozinho, mas fixa a combinacao como suportada.
+const q8 = compilarConsulta(
+  { metricas: ["faturamento", "faturamento_liquido", "valor_devolvido"], dimensoes: ["canal"] },
+  1000,
+);
+checar("faturamento convive com metricas de devolucao", q8.sql.includes("LEFT JOIN devolucoes"));
+checar("um unico JOIN de devolucoes na consulta", q8.sql.split("LEFT JOIN devolucoes").length === 2);
+
+const q9 = compilarConsulta(
+  { metricas: ["faturamento"], dimensoes: ["situacao_estoque", "motivo_devolucao"] },
+  1000,
+);
+checar("as duas tabelas novas coexistem", q9.sql.includes("LEFT JOIN inventario") && q9.sql.includes("LEFT JOIN devolucoes"));
+checar(
+  "nenhum JOIN e emitido sem ser pedido",
+  !q9.sql.includes("LEFT JOIN clientes"),
+  q9.sql,
+);
+
+const q10 = compilarConsulta(
+  {
+    metricas: ["volume_devolucoes"],
+    dimensoes: ["data_devolucao"],
+    granularidade: "mes",
+    filtros: [{ dimensao: "motivo_devolucao", operador: "igual", valor: "defeito" }],
+  },
+  1000,
+);
+checar("serie temporal de devolucao usa date_trunc", q10.sql.includes("date_trunc('month'"), q10.sql);
+checar("valor do filtro de motivo vira parametro", q10.parametros.includes("defeito") && !q10.sql.includes("'defeito'"), q10.sql);
+
 // -------------------------------------------- construtor: fronteira de seguranca
 console.log("\n== Construtor de consultas: rejeicoes ==");
 

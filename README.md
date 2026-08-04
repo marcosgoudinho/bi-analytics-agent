@@ -59,6 +59,31 @@ teto de iterações (`MAX_TOOL_ITERATIONS`) para o ciclo não girar indefinidame
 O `resultado_id` existe para que as linhas **não** voltem pelo LLM: economiza tokens e elimina a
 chance de o modelo transcrever um número errado para dentro do gráfico.
 
+### O modelo de dados
+
+Fato `vendas`, enriquecido por quatro tabelas via `LEFT JOIN`:
+
+| Tabela | Grão | Traz |
+|---|---|---|
+| `produtos` | 1 por produto | `categoria`, `subcategoria`, `produto`, custo (base da margem) |
+| `clientes` | 1 por cliente | `segmento`, `estado`, `cidade`, `cliente` |
+| `devolucoes` | **≤ 1 por venda** | `motivo_devolucao`, `data_devolucao`, `taxa_devolucao`, `faturamento_liquido` |
+| `inventario` | **1 por produto** | `centro_distribuicao`, `situacao_estoque`, `produtos_em_ruptura` |
+
+O grão em negrito é o que importa: **toda tabela juntável é no máximo 1:1 com uma linha de
+`vendas`**. É essa propriedade — e só ela — que mantém `SUM(vendas.valor_total)` correto quando
+qualquer combinação de JOINs entra na consulta. `devolucoes` a garante com `UNIQUE (venda_id)`,
+`inventario` com a PK em `produto_id`. Uma tabela 1:N (histórico de preços, snapshots de estoque,
+itens de pedido) **não pode** ser adicionada a `JOINS` sem antes ser agregada a uma linha por
+venda: ela multiplicaria as linhas do fato e inflaria silenciosamente todas as métricas
+existentes.
+
+Um corolário incômodo em `inventario`: estoque é atributo do *produto*, não da *venda*, e um
+produto com 3 vendas no recorte aparece em 3 linhas antes do `GROUP BY`. Somar estoque aí
+contaria o mesmo saldo três vezes. Por isso o catálogo expõe apenas contagens de produtos
+distintos (`produtos_em_ruptura`, `produtos_esgotados`), que são imunes à repetição — e
+**nenhuma** métrica de estoque somado. A alternativa seria um número plausível e errado.
+
 ### Escolha da forma do gráfico
 
 `gerar_estrutura_grafico` decide a forma pelo formato dos dados, não por gosto:
@@ -99,7 +124,7 @@ docker run -d --name bi-pg \
 Carregue o modelo de exemplo (≈8.800 vendas em 2024–2025) e suba a API:
 
 ```bash
-npm run db:setup          # atenção: recria as tabelas vendas, produtos e clientes
+npm run db:setup          # atenção: recria vendas, produtos, clientes, devolucoes e inventario
 npm run dev
 ```
 
@@ -176,6 +201,10 @@ Troque `sql/schema.sql` pelo seu esquema e edite
 [src/catalog/schema-catalog.ts](src/catalog/schema-catalog.ts): as constantes `METRICAS`,
 `DIMENSOES` e `JOINS` são o único ponto que precisa acompanhar. O construtor de consultas, as
 tools e o grafo não mudam.
+
+Ao adicionar uma tabela a `JOINS`, verifique antes o grão: ela precisa ser no máximo 1:1 com uma
+linha de `vendas` (veja *O modelo de dados*). Não há checagem automática disso — o SQL gerado
+roda sem erro e devolve números inflados.
 
 ## Configuração
 
