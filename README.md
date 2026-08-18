@@ -103,7 +103,21 @@ indistinguível das anteriores sob daltonismo, então a cauda é dobrada em `"Ou
 isso é reportado em `notas`. Todo payload carrega também uma `tabela`, que é a alternativa
 acessível ao canal de cor.
 
-## Como rodar
+## Como rodar com Docker (caminho mais curto)
+
+Requer apenas Docker com o plugin Compose v2. Sobe API + Postgres já populado:
+
+```bash
+echo "ANTHROPIC_API_KEY=sk-ant-..." > .env
+docker compose up --build
+curl localhost:3000/saude          # {"status":"ok","banco":"conectado"}
+```
+
+O `sql/schema.sql` é aplicado automaticamente na primeira criação do volume —
+não é preciso rodar `npm run db:setup`. Para começar do zero (apaga os dados):
+`docker compose down -v`.
+
+## Como rodar sem Docker
 
 Requer **Node 20+** e um PostgreSQL.
 

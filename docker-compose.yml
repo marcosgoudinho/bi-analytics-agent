@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bi_analytics
+    volumes:
+      # Dados persistem entre "docker compose down" (mas nao em "down -v").
+      - pgdata:/var/lib/postgresql/data
+      # Tudo em /docker-entrypoint-initdb.d roda uma unica vez, na criacao do
+      # volume. Cria e popula o schema sem precisar de "npm run db:setup".
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    ports:
+      # So para voce inspecionar com psql/DBeaver do host. Pode remover.
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bi_analytics"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      target: runtime
+    environment:
+      # "db" e o hostname do outro servico na rede interna do compose.
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/bi_analytics
+      PGSSL: "false"
+      PORT: "3000"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?defina ANTHROPIC_API_KEY no .env}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5}
+      AGENT_EFFORT: ${AGENT_EFFORT:-high}
+      MAX_TOOL_ITERATIONS: ${MAX_TOOL_ITERATIONS:-8}
+      QUERY_ROW_LIMIT: ${QUERY_ROW_LIMIT:-1000}
+      QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS:-15000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    # src/index.ts encerra o processo se o banco nao responder no boot; o
+    # restart cobre qualquer indisponibilidade posterior do Postgres.
+    restart: unless-stopped
+    # PID 1 minimo que repassa sinais e recolhe processos zumbis.
+    init: true
+
+volumes:
+  pgdata:
