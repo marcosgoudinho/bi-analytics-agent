@@ -1,0 +1,72 @@
+<div class="layout">
+  <app-catalogo (perguntar)="usarSugestao($event)" />
+
+  <main class="conversa">
+    <header class="topo">
+      <div>
+        <h1>Agentic BI Analyst</h1>
+        <p>Pergunte em português. O agente consulta o banco e devolve a análise com gráficos.</p>
+      </div>
+      <div class="acoes">
+        @if (mensagens().length) {
+          <button type="button" class="secundario" (click)="limpar()">Limpar</button>
+        }
+        <button
+          type="button"
+          class="secundario"
+          (click)="temaService.alternar()"
+          [attr.aria-label]="temaService.tema() === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'"
+        >
+          {{ temaService.tema() === 'dark' ? '☀' : '☾' }}
+        </button>
+      </div>
+    </header>
+
+    <div class="fluxo">
+      @for (m of mensagens(); track $index) {
+        <article class="bolha" [class.usuario]="m.papel === 'usuario'" [class.falha]="m.erro">
+          <span class="autor">{{ m.papel === 'usuario' ? 'Você' : 'Analista' }}</span>
+          <p class="texto">{{ m.texto }}</p>
+
+          @for (g of m.graficos ?? []; track $index) {
+            <app-painel-grafico [payload]="g" />
+          }
+
+          @if (m.iteracoes) {
+            <span class="meta">{{ m.iteracoes }} iterações do agente</span>
+          }
+        </article>
+      } @empty {
+        <div class="vazio">
+          <p>Nenhuma pergunta ainda.</p>
+          <p class="dica">Escolha uma sugestão à esquerda ou escreva a sua.</p>
+        </div>
+      }
+
+      @if (enviando()) {
+        <article class="bolha pensando">
+          <span class="autor">Analista</span>
+          <p class="texto">Consultando o banco<span class="pontos">…</span></p>
+        </article>
+      }
+
+      <div #fim></div>
+    </div>
+
+    <form class="composicao" (submit)="$event.preventDefault(); enviar()">
+      <textarea
+        #campo
+        rows="1"
+        placeholder="Ex.: qual o faturamento por região no último trimestre?"
+        [value]="rascunho()"
+        (input)="rascunho.set($any($event.target).value)"
+        (keydown)="aoTeclar($event)"
+        [disabled]="enviando()"
+        maxlength="2000"
+      ></textarea>
+      <button type="submit" [disabled]="enviando() || !rascunho().trim()">
+        {{ enviando() ? '…' : 'Perguntar' }}
+      </button>
+    </form>
+  </main>
+</div>

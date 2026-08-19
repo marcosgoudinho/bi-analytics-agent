@@ -1,0 +1,204 @@
+/* Duas colunas: catalogo fixo, conversa rolavel. */
+.layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+app-catalogo {
+  border-right: 1px solid var(--grade);
+  background: var(--superficie);
+  overflow: hidden;
+}
+
+.conversa {
+  display: grid;
+  /* topo | fluxo (unica faixa que rola) | composicao */
+  grid-template-rows: auto 1fr auto;
+  min-height: 0;
+  background: var(--superficie);
+}
+
+/* ------------------------------------------------------------------- topo */
+.topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--grade);
+}
+.topo h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--tinta);
+}
+.topo p {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--tinta-suave);
+}
+.acoes {
+  display: flex;
+  gap: 8px;
+}
+.secundario {
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  color: var(--tinta-secundaria);
+  background: transparent;
+  border: 1px solid var(--grade);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.secundario:hover {
+  color: var(--tinta);
+  border-color: var(--eixo);
+}
+
+/* ------------------------------------------------------------------ fluxo */
+.fluxo {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bolha {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+}
+/* A pergunta e curta e vai alinhada a direita; a resposta ocupa a largura
+   toda porque carrega graficos. */
+.bolha.usuario {
+  align-self: flex-end;
+  align-items: flex-end;
+  max-width: 560px;
+}
+.bolha.usuario .texto {
+  padding: 10px 14px;
+  border-radius: 14px 14px 2px 14px;
+  background: var(--acento-suave);
+  color: var(--tinta);
+}
+.autor {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+.texto {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--tinta);
+  white-space: pre-wrap; /* o agente responde com quebras de linha */
+}
+.bolha.falha .texto {
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--perigo);
+  background: var(--perigo-suave);
+}
+.meta {
+  font-size: 0.6875rem;
+  color: var(--tinta-suave);
+}
+
+.pensando .texto {
+  color: var(--tinta-suave);
+}
+.pontos {
+  animation: pulsar 1.2s ease-in-out infinite;
+}
+@keyframes pulsar {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pontos {
+    animation: none;
+  }
+}
+
+.vazio {
+  margin: auto;
+  text-align: center;
+  color: var(--tinta-suave);
+}
+.vazio p {
+  margin: 2px 0;
+}
+.dica {
+  font-size: 0.8125rem;
+}
+
+/* ------------------------------------------------------------ composicao */
+.composicao {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 16px 28px 20px;
+  border-top: 1px solid var(--grade);
+}
+.composicao textarea {
+  flex: 1;
+  resize: none;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--tinta);
+  background: var(--superficie-elevada);
+  border: 1px solid var(--grade);
+  border-radius: 12px;
+}
+.composicao textarea:focus {
+  outline: 2px solid var(--acento);
+  outline-offset: -1px;
+}
+.composicao button {
+  flex: none;
+  height: 44px;
+  padding: 0 20px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--acento);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.composicao button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Em telas estreitas o catalogo sai da frente: a conversa e o essencial. */
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  app-catalogo {
+    display: none;
+  }
+  .topo,
+  .fluxo,
+  .composicao {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

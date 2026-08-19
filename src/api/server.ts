@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { rotaAnalise } from "./routes/analise.js";
+import { servirFrontend } from "./static.js";
 import { pool } from "../db/pool.js";
 
 export function criarServidor() {
@@ -17,6 +18,9 @@ export function criarServidor() {
   });
 
   app.use("/api", rotaAnalise);
+
+  // Depois da API: o front-end compilado, quando existir (producao).
+  servirFrontend(app);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ erro: "Rota nao encontrada." });

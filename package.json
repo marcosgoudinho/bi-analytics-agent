@@ -12,7 +12,10 @@
     "start": "node dist/src/index.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "db:setup": "tsx scripts/setup-db.ts"
+    "db:setup": "tsx scripts/setup-db.ts",
+    "web:install": "npm --prefix web install",
+    "web:dev": "npm --prefix web start",
+    "web:build": "npm --prefix web run build"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.2",

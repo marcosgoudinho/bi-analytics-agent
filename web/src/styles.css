@@ -1,0 +1,64 @@
+/**
+ * Tokens de superficie e tinta — os mesmos valores de CROMO em
+ * src/viz/palette.ts (back-end), para o cromo da pagina e o dos graficos
+ * combinarem.
+ *
+ * O tema e escolhido pelo TemaService, que escreve data-theme no <html>.
+ */
+:root,
+:root[data-theme='light'] {
+  --superficie: #fcfcfb;
+  --superficie-elevada: #ffffff;
+  --tinta: #0b0b0b;
+  --tinta-secundaria: #52514e;
+  --tinta-suave: #898781;
+  --grade: #e1e0d9;
+  --eixo: #c3c2b7;
+  --acento: #2a78d6;
+  --acento-suave: #eaf1fc;
+  --perigo: #b3261e;
+  --perigo-suave: #fdeceb;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --superficie: #1a1a19;
+  --superficie-elevada: #212120;
+  --tinta: #ffffff;
+  --tinta-secundaria: #c3c2b7;
+  --tinta-suave: #898781;
+  --grade: #2c2c2a;
+  --eixo: #383835;
+  --acento: #3987e5;
+  --acento-suave: #21324a;
+  --perigo: #e66767;
+  --perigo-suave: #3a2321;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background: var(--superficie);
+  color: var(--tinta);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}

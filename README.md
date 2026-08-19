@@ -113,6 +113,8 @@ docker compose up --build
 curl localhost:3000/saude          # {"status":"ok","banco":"conectado"}
 ```
 
+A imagem ja inclui o front-end compilado: abra **http://localhost:3000** no navegador.
+
 O `sql/schema.sql` é aplicado automaticamente na primeira criação do volume —
 não é preciso rodar `npm run db:setup`. Para começar do zero (apaga os dados):
 `docker compose down -v`.
@@ -150,6 +152,9 @@ npm run dev
 | `npm run build` / `npm start` | Compila para `dist/` e roda. |
 | `npm run typecheck` | `tsc --noEmit`. |
 | `npm run db:setup` | Aplica `sql/schema.sql`. |
+| `npm run web:install` | Instala as dependencias do front (`web/`). |
+| `npm run web:dev` | Front-end com reload na 4200, com proxy para a API. |
+| `npm run web:build` | Compila o front para `web/dist/web/browser`. |
 | `npx tsx scripts/verificar-construtor.ts` | Smoke test puro (sem banco, sem chave de API). |
 | `npx tsx scripts/verificar-integracao.ts` | Smoke test das tools contra o banco real. |
 
@@ -209,6 +214,56 @@ Vocabulário analítico em JSON — útil para o front-end sugerir perguntas.
 
 Liveness + checagem de conexão com o banco.
 
+## Front-end (Angular)
+
+O diretorio [web/](web/) tem uma SPA em **Angular 20** (standalone components, signals,
+Chart.js) que consome esta API: uma conversa onde o usuario pergunta em portugues e cada
+resposta vem com os graficos ja renderizados.
+
+```bash
+npm run web:install       # so na primeira vez
+npm run dev               # terminal 1 — API na 3000
+npm run web:dev           # terminal 2 — front na 4200
+```
+
+O dev-server faz proxy de `/api` e `/saude` para a porta 3000
+([web/proxy.conf.json](web/proxy.conf.json)), entao **nao existe URL de back-end compilada
+no bundle nem configuracao de CORS**. Em producao vale o mesmo por outro caminho: o Express
+serve os estaticos compilados ([src/api/static.ts](src/api/static.ts)), e o `docker compose
+up --build` entrega a aplicacao inteira em `localhost:3000`.
+
+### Como o front trata o payload
+
+O contrato manda **dados e decisoes de forma juntos**, e o front nao revisa nenhuma delas:
+
+| Campo do payload | O que o front faz |
+|---|---|
+| `tipo` | Escolhe o componente: `indicador` -> stat tiles, `tabela` -> tabela, resto -> canvas Chart.js. |
+| `cor.light` / `cor.dark` | Le o par conforme o tema atual. **Nunca reatribui por posicao.** |
+| `legenda` | Liga/desliga a legenda (o back-end so a pede a partir de 2 series). |
+| `rotulosDiretos` | Ate 4 series, rotula direto: valor na ponta da barra unica, nome da serie no ultimo ponto da linha. |
+| `formato` | Formatacao pt-BR (moeda/percentual/inteiro/decimal) em eixo, tooltip, rotulo e tabela. |
+| `tabela` | Botao "Ver tabela" em todo cartao — a alternativa acessivel ao canal de cor. |
+| `notas` | Rodape do cartao (ex.: avisos de "Outros", enfase aplicada). |
+
+Trocar o Chart.js por outra biblioteca significa reescrever
+[web/src/app/components/grafico-canvas.component.ts](web/src/app/components/grafico-canvas.component.ts)
+— e so ele.
+
+### Estrutura
+
+| Caminho | Papel |
+|---|---|
+| `web/src/app/models/api.model.ts` | Espelho dos tipos da API (mantido a mao: o contrato e o JSON). |
+| `web/src/app/services/api.service.ts` | Cliente HTTP; traduz `{erro}` da API em `Error` legivel. |
+| `web/src/app/services/tema.service.ts` | Tema claro/escuro em signal; escreve `data-theme` no `<html>`. |
+| `web/src/app/components/painel-grafico.component.ts` | Cartao: titulo, despacho por `tipo`, notas, "Ver tabela". |
+| `web/src/app/components/catalogo.component.ts` | Painel lateral com `GET /api/catalogo` + perguntas de partida. |
+| `web/src/app/app.ts` | Shell da conversa; guarda o historico e o envia a cada pergunta. |
+
+O historico e do cliente — a API e sem sessao. Bolhas de erro ficam fora dele, e o corte em
+20 turnos acompanha o limite validado no back-end.
+
 ## Adaptando ao seu modelo de dados
 
 Troque `sql/schema.sql` pelo seu esquema e edite
@@ -230,6 +285,7 @@ roda sem erro e devolve números inflados.
 | `DATABASE_URL` | — | Obrigatória. |
 | `PGSSL` | `false` | TLS na conexão. |
 | `PORT` | `3000` | Porta HTTP. |
+| `WEB_DIST` | `web/dist/web/browser` | Estaticos do front. Ausente = so API. |
 | `MAX_TOOL_ITERATIONS` | `8` | Teto de voltas do ciclo ReAct. |
 | `QUERY_ROW_LIMIT` | `1000` | Teto de linhas por consulta. |
 | `QUERY_TIMEOUT_MS` | `15000` | `statement_timeout` do Postgres. |

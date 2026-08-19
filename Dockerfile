@@ -25,7 +25,21 @@ COPY scripts ./scripts
 RUN npm run build
 
 # =============================================================================
-# Estagio 3 — prod-deps: node_modules apenas de producao (sem tsx, tsc, @types).
+# Estagio 3 — web: compila o front-end Angular (web/ -> web/dist/web/browser).
+# Estagio separado para que o toolchain do Angular (~500 MB) nao encoste na
+# imagem final, e para que mudar so o back-end nao invalide este cache.
+# =============================================================================
+FROM node:22-alpine AS web
+WORKDIR /web
+
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+
+COPY web ./
+RUN npm run build
+
+# =============================================================================
+# Estagio 4 — prod-deps: node_modules apenas de producao (sem tsx, tsc, @types).
 # =============================================================================
 FROM node:22-alpine AS prod-deps
 WORKDIR /app
@@ -34,16 +48,19 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # =============================================================================
-# Estagio 4 — runtime: imagem final. So JS compilado + deps de producao.
+# Estagio 5 — runtime: imagem final. So JS compilado + deps de producao.
 # =============================================================================
 FROM node:22-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production \
-    PORT=3000
+    PORT=3000 \
+    WEB_DIST=/app/web-dist
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build     /app/dist         ./dist
+# Estaticos do Angular: a mesma origem serve pagina e API, entao nao ha CORS.
+COPY --from=web       /web/dist/web/browser ./web-dist
 COPY package.json ./
 # sql/ e usado pelo script db:setup (dist/scripts/setup-db.js le ../sql/schema.sql).
 COPY sql ./sql
