@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CatalogoComponent } from './components/catalogo.component';
+import { MarkdownComponent } from './components/markdown.component';
 import { PainelGraficoComponent } from './components/painel-grafico.component';
 import type { Mensagem, TurnoHistorico } from './models/api.model';
 import { ApiService } from './services/api.service';
@@ -27,7 +28,7 @@ const MAX_TURNOS = 20;
   selector: 'app-root',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, CatalogoComponent, PainelGraficoComponent],
+  imports: [FormsModule, CatalogoComponent, MarkdownComponent, PainelGraficoComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

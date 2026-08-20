@@ -148,6 +148,7 @@ npm run dev
 
 | Comando | O que faz |
 |---|---|
+| `npm run dev:all` | Banco + API + front com um comando. |
 | `npm run dev` | API com reload. |
 | `npm run build` / `npm start` | Compila para `dist/` e roda. |
 | `npm run typecheck` | `tsc --noEmit`. |
@@ -220,6 +221,19 @@ O diretorio [web/](web/) tem uma SPA em **Angular 20** (standalone components, s
 Chart.js) que consome esta API: uma conversa onde o usuario pergunta em portugues e cada
 resposta vem com os graficos ja renderizados.
 
+Um comando sobe tudo — banco, API e front:
+
+```bash
+npm run dev:all           # http://localhost:4200
+```
+
+[scripts/dev.mjs](scripts/dev.mjs) sobe o Postgres do compose, **espera o healthcheck**
+(sem isso a API morre no boot), instala as dependencias do front se faltarem e liga os dois
+processos com o log prefixado por `[api]` / `[web]`. Ctrl+C encerra API e front; o Postgres
+fica de pe — para derrubar tambem, `docker compose down`.
+
+Se preferir os terminais separados:
+
 ```bash
 npm run web:install       # so na primeira vez
 npm run dev               # terminal 1 — API na 3000
@@ -245,6 +259,11 @@ O contrato manda **dados e decisoes de forma juntos**, e o front nao revisa nenh
 | `formato` | Formatacao pt-BR (moeda/percentual/inteiro/decimal) em eixo, tooltip, rotulo e tabela. |
 | `tabela` | Botao "Ver tabela" em todo cartao — a alternativa acessivel ao canal de cor. |
 | `notas` | Rodape do cartao (ex.: avisos de "Outros", enfase aplicada). |
+| `resposta` | Markdown (o agente responde com negrito, listas e tabelas), renderizado com `marked`. |
+
+O HTML do Markdown vai por `[innerHTML]` **sem** `bypassSecurityTrust*`: o texto vem de um
+LLM, entao passa pelo sanitizador do Angular. Pergunta do usuario e mensagem de erro ficam
+literais — nao sao interpretadas como marcacao.
 
 Trocar o Chart.js por outra biblioteca significa reescrever
 [web/src/app/components/grafico-canvas.component.ts](web/src/app/components/grafico-canvas.component.ts)

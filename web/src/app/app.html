@@ -26,7 +26,14 @@
       @for (m of mensagens(); track $index) {
         <article class="bolha" [class.usuario]="m.papel === 'usuario'" [class.falha]="m.erro">
           <span class="autor">{{ m.papel === 'usuario' ? 'Você' : 'Analista' }}</span>
-          <p class="texto">{{ m.texto }}</p>
+
+          <!-- So a resposta do agente e Markdown. O texto do usuario e o das
+               falhas ficam literais — nada de interpretar marcacao ali. -->
+          @if (m.papel === 'assistente' && !m.erro) {
+            <app-markdown [texto]="m.texto" />
+          } @else {
+            <p class="texto">{{ m.texto }}</p>
+          }
 
           @for (g of m.graficos ?? []; track $index) {
             <app-painel-grafico [payload]="g" />
